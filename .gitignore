@@ -21,4 +21,6 @@ debug.keystore
 node_modules/
 dist/
 .aistudio/
+*.jks
+*.keystore
 

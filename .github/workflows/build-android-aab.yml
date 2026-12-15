@@ -1,0 +1,79 @@
+name: Build KnowIQ Android AAB (Play Console)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Optional override for versionCode (defaults to app/build.gradle.kts)'
+        required: false
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build-android-aab.yml'
+
+jobs:
+  build-native-aab:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare Upload Keystore
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            echo "SIGNING_MODE=production" >> $GITHUB_ENV
+          else
+            echo "::warning::UPLOAD_KEYSTORE_BASE64 secret not set. Generating a temporary CI keystore for verification build. Do NOT upload a temporary-signed AAB to Google Play Console production."
+            keytool -genkeypair -v \
+              -keystore my-upload-key.jks \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass ci-temp-store-pass \
+              -keypass ci-temp-key-pass \
+              -dname "CN=KnowIQ CI, OU=Mobile, O=KnowIQ, L=Unknown, S=Unknown, C=US"
+            echo "STORE_PASSWORD=ci-temp-store-pass" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=ci-temp-key-pass" >> $GITHUB_ENV
+            echo "SIGNING_MODE=temporary" >> $GITHUB_ENV
+          fi
+
+      - name: Build Release AAB
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Copy and rename AAB artifact
+        run: |
+          cp app/build/outputs/bundle/release/app-release.aab KnowIQ-release.aab
+          ls -lh KnowIQ-release.aab
+
+      - name: Upload KnowIQ Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: KnowIQ-release-aab-${{ env.SIGNING_MODE }}
+          path: KnowIQ-release.aab
+          retention-days: 30
