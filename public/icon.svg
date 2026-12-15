@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="kq-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5C11ED"/>
+      <stop offset="100%" stop-color="#1E0B5C"/>
+    </linearGradient>
+    <linearGradient id="kq-spark" x1="120" y1="100" x2="392" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CEF818"/>
+      <stop offset="100%" stop-color="#8CE800"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#kq-bg)"/>
+  <circle cx="256" cy="256" r="168" stroke="#CEF818" stroke-opacity="0.22" stroke-width="10"/>
+  <path d="M168 148h48v90l86-90h62l-94 98 100 118h-62l-78-94-14 14v80h-48V148z" fill="#FFFFFF"/>
+  <path d="M354 114l14 34 34 14-34 14-14 34-14-34-34-14 34-14 14-34z" fill="url(#kq-spark)"/>
+</svg>

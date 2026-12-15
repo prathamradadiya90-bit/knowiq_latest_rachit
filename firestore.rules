@@ -1,0 +1,319 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 32 &&
+             data.country is string && data.country.size() >= 2 && data.country.size() <= 48 &&
+             data.language in ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'mr', 'te', 'ta', 'gu', 'kn'] &&
+             data.ageMode in ['tiny', 'little', 'explorer', 'teen', 'adult', 'classic', 'comfort', 'unknown'] &&
+             data.themeMode in ['LIGHT', 'DARK'] &&
+             data.dailyGoalMinutes in [2, 5, 10, 15, 25] &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 50000 &&
+             data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 50000 &&
+             data.sparks is int && data.sparks >= 0 && data.sparks <= 1000000 &&
+             data.challengeWins is int && data.challengeWins >= 0 && data.challengeWins <= 100000 &&
+             data.challengePlayed is int && data.challengePlayed >= 0 && data.challengePlayed <= 100000 &&
+             data.currentChapterId is string && data.currentChapterId.size() >= 1 && data.currentChapterId.size() <= 32 &&
+             data.currentUnitIndex is int && data.currentUnitIndex >= 0 && data.currentUnitIndex <= 20 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 24 &&
+             data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10 &&
+             data.profileData is map && data.profileData.keys().size() <= 30 &&
+             data.streakData is map && data.streakData.keys().size() <= 30 &&
+             data.gameProgressData is map && data.gameProgressData.keys().size() <= 30 &&
+             data.areaProgressData is map && data.areaProgressData.keys().size() <= 20 &&
+             data.reviewEntriesData is map && data.reviewEntriesData.keys().size() <= 300;
+    }
+
+    function isValidPrivateAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() <= 80;
+    }
+
+    function isValidLeagueEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 32 &&
+             data.country is string && data.country.size() >= 2 && data.country.size() <= 48 &&
+             data.weekKey is string && data.weekKey.size() >= 6 && data.weekKey.size() <= 12 &&
+             data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 500000 &&
+             data.skillIndex is int && data.skillIndex >= 60 && data.skillIndex <= 160 &&
+             data.leagueTier is int && data.leagueTier >= 1 && data.leagueTier <= 5 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 50000;
+    }
+
+    function isValidChallengeRoom(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 32 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 60 &&
+             data.mode in ['TRIVIA', 'PUZZLE_RUSH', 'MIXED'] &&
+             data.worldId is string && data.worldId.size() >= 2 && data.worldId.size() <= 32 &&
+             data.questionCount is int && data.questionCount >= 3 && data.questionCount <= 15 &&
+             data.timeLimitSeconds is int && data.timeLimitSeconds >= 30 && data.timeLimitSeconds <= 600 &&
+             data.seed is int && data.seed >= 1 && data.seed <= 2147483647 &&
+             data.status in ['WAITING', 'ACTIVE', 'FINISHED'] &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.hostFinished is bool &&
+             data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 50000 &&
+             data.hostCorrect is int && data.hostCorrect >= 0 && data.hostCorrect <= 15 &&
+             data.hostElapsedMs is int && data.hostElapsedMs >= 0 && data.hostElapsedMs <= 600000 &&
+             data.guestFinished is bool &&
+             data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 50000 &&
+             data.guestCorrect is int && data.guestCorrect >= 0 && data.guestCorrect <= 15 &&
+             data.guestElapsedMs is int && data.guestElapsedMs >= 0 && data.guestElapsedMs <= 600000 &&
+             (!('guestUid' in data) || (data.guestUid is string && data.guestUid.size() >= 1 && data.guestUid.size() <= 128)) &&
+             (!('guestName' in data) || (data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 32)) &&
+             (!('winnerUid' in data) || (data.winnerUid is string && data.winnerUid.size() >= 1 && data.winnerUid.size() <= 128)) &&
+             (!('winnerName' in data) || (data.winnerName is string && data.winnerName.size() >= 1 && data.winnerName.size() <= 32));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isVerifiedOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'nickname', 'country', 'language', 'ageMode', 'themeMode',
+                         'dailyGoalMinutes', 'xp', 'currentStreak', 'longestStreak', 'sparks',
+                         'challengeWins', 'challengePlayed', 'currentChapterId', 'currentUnitIndex',
+                         'inviteCode', 'schemaVersion', 'profileData', 'streakData',
+                         'gameProgressData', 'areaProgressData', 'reviewEntriesData',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'nickname', 'country', 'language', 'ageMode', 'themeMode',
+                         'dailyGoalMinutes', 'xp', 'currentStreak', 'longestStreak', 'sparks',
+                         'challengeWins', 'challengePlayed', 'currentChapterId', 'currentUnitIndex',
+                         'inviteCode', 'schemaVersion', 'profileData', 'streakData',
+                         'gameProgressData', 'areaProgressData', 'reviewEntriesData',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time &&
+                       isValidUserProgress(incoming());
+
+      allow update: if isVerifiedOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time &&
+                       isValidUserProgress(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nickname', 'country', 'language', 'ageMode', 'themeMode',
+                         'dailyGoalMinutes', 'xp', 'currentStreak', 'longestStreak', 'sparks',
+                         'challengeWins', 'challengePlayed', 'currentChapterId', 'currentUnitIndex',
+                         'inviteCode', 'schemaVersion', 'profileData', 'streakData',
+                         'gameProgressData', 'areaProgressData', 'reviewEntriesData',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(docId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt == request.time &&
+                         incoming().updatedAt == request.time &&
+                         isValidPrivateAccount(incoming());
+
+        allow update: if isVerifiedOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(docId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt == request.time &&
+                         isValidPrivateAccount(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    match /leagueEntries/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 30;
+
+      allow create: if isVerifiedOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'nickname', 'country', 'weekKey', 'weeklyXp',
+                         'skillIndex', 'leagueTier', 'streakDays', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'nickname', 'country', 'weekKey', 'weeklyXp',
+                         'skillIndex', 'leagueTier', 'streakDays', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time &&
+                       isValidLeagueEntry(incoming());
+
+      allow update: if isVerifiedOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time &&
+                       isValidLeagueEntry(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nickname', 'country', 'weekKey', 'weeklyXp',
+                         'skillIndex', 'leagueTier', 'streakDays', 'updatedAt'
+                       ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+    }
+
+    match /challenges/{roomCode} {
+      // Single-room lookup allowed for authenticated users holding the room share code;
+      // list is strictly scoped to participantUids and bounded.
+      allow get: if isSignedIn() && isValidId(roomCode);
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantUids &&
+                     request.query.limit != null &&
+                     request.query.limit <= 20;
+
+      allow create: if isVerifiedUser() &&
+                       isValidId(roomCode) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().hostFinished == false &&
+                       incoming().guestFinished == false &&
+                       incoming().hostScore == 0 &&
+                       incoming().hostCorrect == 0 &&
+                       incoming().hostElapsedMs == 0 &&
+                       incoming().guestScore == 0 &&
+                       incoming().guestCorrect == 0 &&
+                       incoming().guestElapsedMs == 0 &&
+                       incoming().participantUids.size() == 1 &&
+                       incoming().participantUids[0] == request.auth.uid &&
+                       !('guestUid' in incoming()) &&
+                       !('guestName' in incoming()) &&
+                       !('winnerUid' in incoming()) &&
+                       !('winnerName' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'hostUid', 'hostName', 'title', 'mode', 'worldId',
+                         'questionCount', 'timeLimitSeconds', 'seed', 'status', 'participantUids',
+                         'hostFinished', 'hostScore', 'hostCorrect', 'hostElapsedMs',
+                         'guestFinished', 'guestScore', 'guestCorrect', 'guestElapsedMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostUid', 'hostName', 'title', 'mode', 'worldId',
+                         'questionCount', 'timeLimitSeconds', 'seed', 'status', 'participantUids',
+                         'hostFinished', 'hostScore', 'hostCorrect', 'hostElapsedMs',
+                         'guestFinished', 'guestScore', 'guestCorrect', 'guestElapsedMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time &&
+                       isValidChallengeRoom(incoming());
+
+      allow update: if isVerifiedUser() &&
+                       isValidId(roomCode) &&
+                       isValidChallengeRoom(incoming()) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().mode == existing().mode &&
+                       incoming().worldId == existing().worldId &&
+                       incoming().seed == existing().seed &&
+                       incoming().questionCount == existing().questionCount &&
+                       incoming().timeLimitSeconds == existing().timeLimitSeconds &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time &&
+                       (
+                         // Action 1: Guest joins a WAITING challenge room
+                         (
+                           existing().status == 'WAITING' &&
+                           !('guestUid' in existing()) &&
+                           ('guestUid' in incoming()) && incoming().guestUid == request.auth.uid &&
+                           incoming().guestUid != existing().hostUid &&
+                           ('guestName' in incoming()) &&
+                           incoming().status == 'ACTIVE' &&
+                           incoming().participantUids.size() == 2 &&
+                           request.auth.uid in incoming().participantUids &&
+                           existing().hostUid in incoming().participantUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'guestUid', 'guestName', 'participantUids', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Host submits final score & elapsed clear time
+                         (
+                           request.auth.uid == existing().hostUid &&
+                           existing().hostFinished == false &&
+                           incoming().hostFinished == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'hostScore', 'hostCorrect', 'hostElapsedMs', 'hostFinished',
+                             'status', 'winnerUid', 'winnerName', 'updatedAt'
+                           ]) &&
+                           (
+                             (incoming().status == existing().status && !('winnerUid' in incoming()) && !('winnerName' in incoming())) ||
+                             (existing().guestFinished == true && incoming().status == 'FINISHED' && ('winnerUid' in incoming()) && incoming().winnerUid in incoming().participantUids && ('winnerName' in incoming()))
+                           )
+                         ) ||
+                         // Action 3: Guest submits final score & elapsed clear time
+                         (
+                           ('guestUid' in existing()) && request.auth.uid == existing().guestUid &&
+                           existing().guestFinished == false &&
+                           incoming().guestFinished == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'guestScore', 'guestCorrect', 'guestElapsedMs', 'guestFinished',
+                             'status', 'winnerUid', 'winnerName', 'updatedAt'
+                           ]) &&
+                           (
+                             (incoming().status == existing().status && !('winnerUid' in incoming()) && !('winnerName' in incoming())) ||
+                             (existing().hostFinished == true && incoming().status == 'FINISHED' && ('winnerUid' in incoming()) && incoming().winnerUid in incoming().participantUids && ('winnerName' in incoming()))
+                           )
+                         )
+                       );
+
+      allow delete: if isVerifiedUser() &&
+                       isValidId(roomCode) &&
+                       existing().hostUid == request.auth.uid &&
+                       existing().status == 'WAITING';
+    }
+  }
+}

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>KnowIQ — Play smart. Grow sharper.</title>
+    <meta
+      name="description"
+      content="Daily 5-minute cognitive skills training across 12 themed worlds, 13 cognitive skills across 4 core pillars, seeded multiplayer duels, and the Global Daily Puzzle."
+    />
+    <meta name="theme-color" content="#5C11ED" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- PWA & Apple Touch Icons -->
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="KnowIQ" />
+
+    <!-- OpenGraph Social Card -->
+    <meta property="og:site_name" content="KnowIQ" />
+    <meta property="og:title" content="KnowIQ — Play smart. Grow sharper." />
+    <meta
+      property="og:description"
+      content="Train 13 cognitive skills across 4 core pillars in 5 minutes a day. Play the Global Daily Puzzle, climb 12 themed worlds, and challenge friends in seeded duels."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="KnowIQ geometric cognitive puzzle tiles and orbital pattern matrix" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="KnowIQ — Play smart. Grow sharper." />
+    <meta
+      name="twitter:description"
+      content="Daily 5-minute cognitive puzzles across 13 skills, 12 worlds, and seeded friend duels."
+    />
+    <meta name="twitter:image" content="/og-image.jpg" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Mukta+Vaani:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Structured Data (Schema.org JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "KnowIQ",
+            "alternateName": "KnowIQ Cognitive Skills Studio",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web, iOS, Android",
+            "description": "Daily 5-minute cognitive skills training across 12 themed worlds, 13 cognitive skills across 4 core pillars, seeded multiplayer duels, and the Global Daily Puzzle.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Global Daily 5-Puzzle Challenge with shareable emoji grids",
+              "13 cognitive skills across 4 core pillars with adaptive Elo difficulty",
+              "12 themed learning worlds with spaced-repetition mistake review",
+              "Real-time seeded multiplayer duels and weekly cohort leagues",
+              "Offline-first Progressive Web App and Under-13 Safe Explorer Mode"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is KnowIQ a clinical IQ test?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. KnowIQ is a non-clinical educational game that tracks your KnowIQ Skill Index and mastery bands across 13 cognitive skills through daily practice."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I play KnowIQ offline or install it as an app?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. KnowIQ is an installable Progressive Web App (PWA) with offline support for puzzles, worlds, and your local progress, plus optional Google Sign-In for cross-device cloud sync."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is KnowIQ safe for learners under 13?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Profiles under age 13 automatically activate Safe Explorer Mode, which hides public leagues, social invite links, and multiplayer rooms behind a Parent Gate."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

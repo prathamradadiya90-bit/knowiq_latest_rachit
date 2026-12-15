@@ -1,0 +1,3 @@
+# Google AdMob app-ads.txt template for Play Store publisher verification.
+# Replace pub-0000000000000000 with your real AdMob Publisher ID before publishing to Google Play.
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

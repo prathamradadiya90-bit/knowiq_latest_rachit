@@ -1,0 +1,443 @@
+# KnowIQ? — Google AI Studio Master Prompt Pack
+
+**Version 1.0 · 11 December 2026**
+Built from: KnowIQ Overview v1 and v2, Cartoon Avatar System Guide, Duolingo UX Research, the four "Learning App Essentials" analyses (Points 1–6, 9–10), your design-system README, and the logo.
+
+---
+
+## 0. How to use this pack
+
+1. Create a new **Build mode** project in Google AI Studio (choose **Web app**; the reason is in Part D).
+2. Upload the logo PNG (`KnowIQ.png`) into the project with the **+** (Add files) button.
+3. Paste **Part A (Master Prompt)** first. Let it build the foundation.
+4. Paste **Phase 1 to Phase 6 (Part B)** one at a time, in order. Test each phase in the preview before pasting the next.
+5. If AI Studio forgets a rule later, paste this line: *"Re-read the Master Prompt rules (honest scoring, child safety, no-shame copy, tokens) and fix any screen that breaks them."*
+6. Anything marked **[ASSUMPTION]** is a decision I made for you where your documents conflicted or were silent. Part D lists them all so you can override them.
+
+---
+
+# PART A — MASTER PROMPT (paste first)
+
+## A1. Role and objective
+
+You are a senior product designer and full-stack engineer. Build **KnowIQ?**, a daily 1–3 minute cognitive-skills practice app for **all ages (3 to 60+)**, designed to ship later on the **Google Play Store and Apple App Store**.
+
+**One-line idea:** *Check where you stand, practise a little every day, and see your own growth honestly.*
+
+**Tagline:** *Small challenges. Visible progress.*
+
+The app has: an opening starter check, short daily sessions across **10 cognitive practice areas**, a forgiving streak, a smart revision engine, a mistakes notebook, honest growth tracking, a cartoon-avatar or photo identity, a brain mascot called **Quo**, optional friends, shareable cards, and a freemium model.
+
+Build a **polished, fully clickable, mobile-first prototype with real working logic** (adaptive engine, scheduler, streak rules, tries, feedback, persistence). Do not build static mock screens.
+
+## A2. Non-negotiable rules (apply to every screen and every line of copy)
+
+**Honesty**
+- KnowIQ? is **not** an IQ test. Never write "Raise your IQ", "certified IQ", "diagnose", "genius", or "guaranteed improvement".
+- At launch show a **"KnowIQ Starter Profile (beta)"** with strengths by area. **Never show an IQ number.** Always show the line: *"Not a clinical or certified IQ test. For learning and personal tracking."*
+- Growth is labelled **"Skill growth on KnowIQ tasks"**. Practice can raise scores on practised tasks without changing general intelligence. Show flat or falling weeks calmly. Never manufacture improvement.
+- Hidden Elo ratings are **never shown** to users and are **not** an IQ score.
+- Level, XP and streak numbers describe app engagement, not intelligence.
+
+**Kindness**
+- No shame, fear, insults, guilt or "disappointed" characters. Wrong answers are "Not this time. Here's the trick."
+- Quo is **never sad, angry or disappointed**. Its "encouraging" expression is a warm smile with a head tilt.
+- Never use confirm-shaming near ads or purchases ("No, I don't want to improve" is forbidden; use "Not now").
+
+**Fairness and money**
+- One completed session earns the daily streak. **Accuracy, payment and ads never affect streak eligibility.**
+- Explanations, mistake review, the starter result, the daily puzzle and basic progress are **always free**.
+- Wrong answers **never** cost anything (no lost hearts, tries or XP).
+- No ads: during a question, before a result, inside explanations, in widgets, in notifications, or for anyone under 13 or of unknown age.
+
+**Safety**
+- Treat unknown age as a child. Under-13 profiles: no ads, no friends, no sharing, no leagues, no photo upload by default, no live AI calls, no analytics events with identifiers.
+- Under-18 (India): show a verifiable-parental-consent step (mock UI in the prototype) and no behavioural tracking or targeted ads.
+- Store a **nickname**, age band, progress and settings only. No real name, location, contacts, camera or microphone for core use.
+- Never send a child's photo or voice to any AI.
+- Never require notifications, a widget, an account, a share, or a review to use the app.
+
+**Originality**
+- All questions are original. Do not copy Raven's, Wechsler or ICAR items.
+
+If something is ambiguous, choose the most honest, child-safe, conservative option and record it in `ASSUMPTIONS.md` in the project.
+
+## A3. Tech stack and architecture
+
+**Target:** Web app in AI Studio Build mode (React + TypeScript, with the Node server it provides). It must be **Capacitor-ready** so the same code can be wrapped for both stores later.
+
+**Libraries:** Tailwind CSS, `react-router` (hash routing), `zustand` with persistence, `motion` (Framer Motion) for UI animation, `lucide-react` icons, `recharts` for charts, `zod` for schemas, `lottie-react` for placeholder celebration effects.
+
+**Fonts (Google Fonts):** **Nunito** (Latin; weights 400, 700, 900 for big numbers) and **Baloo 2** (Devanagari for Hindi). Load Gujarati via **Baloo Bhai 2** if Gujarati is added.
+
+**Layout:** Design at 390 × 844. On desktop, centre the app in a phone-width column (max 480 px) with the page background visible. Use `100dvh`, safe-area insets, no hover-only interactions, and thumb-friendly bottom actions.
+
+**Folder structure**
+```
+src/
+  app/            routes, shell, providers
+  design/         tokens.css, theme, primitives (Button, Card, Chip, Sheet, Progress…)
+  mascot/         Quo.tsx + expression assets
+  avatar/         builder, renderer, recipes, photo cropper
+  engine/         rng, elo, generators/, validators, scheduler, session-planner, scoring
+  content/        schema.ts, seed/ (JSON per area and age mode), scenario tags
+  features/       onboarding, home, session, feedback, practice, growth, friends, me, premium, parent
+  platform/       interfaces + web fallbacks (see below)
+  services/       DataService, AuthorityService, AIService
+  i18n/           en.json, hi.json (+ structure for more languages)
+  dev/            Engine Lab, Item Health, Content Review, Feature Flags (dev-only routes)
+server/           /api/ai/* endpoints (Gemini, server-side only)
+```
+
+**Platform abstraction (mandatory, so Capacitor can replace web fallbacks later)**
+Create interfaces in `src/platform/` and use them everywhere instead of touching browser APIs directly:
+`storage`, `haptics`, `notifications`, `share`, `purchases`, `ads`, `tts` (text to speech), `clock`, `network`.
+Web fallbacks: `localStorage`/IndexedDB, `navigator.vibrate`, Notification API, Web Share API, a **mock** purchase and **mock** rewarded-ad provider, `speechSynthesis`, `Date`, `navigator.onLine`.
+
+**Data layer**
+- `DataService` interface with a `LocalDataService` implementation (IndexedDB). Design every call so a **Supabase** adapter can replace it (tables below). Do not scatter storage calls through components.
+- `AuthorityService`: the module that owns **streak, tries, hearts, freezes, entitlements and rating updates**. In the prototype it runs client-side, but keep it strictly separated and commented `// MOVE SERVER-SIDE` because anything affecting fairness or money must be server-checked in production.
+- Planned tables: `profiles`, `items`, `generators`, `sessions_attempts`, `area_ratings`, `streaks_tries`, `review_items`, `concept_bank`, `reports`, `entitlements`.
+- Every attempt stores: item ID (or generator name + version), **random seed**, answer, correct, time taken, hint used, device date, sync state. Any reported question must be reproducible from its seed.
+
+**Randomness:** use a seeded PRNG (mulberry32) everywhere questions are generated or shuffled.
+
+**Offline:** register a service worker and pre-build about **3 days of sessions (up to ~90 items) plus the daily puzzle** while online. Answers are saved locally with a timestamp and queued to sync. If offline, hide the rewarded-ad option (do not show it broken); the streak still works. Show a calm offline chip. Clear used cached items after use or after a week.
+
+**Gemini (server-side only, through `/api/ai/*`; the key is a server secret and never in client code)**
+- `/api/ai/explain` — rewrites an **already verified** explanation in simpler words for the user's age mode and language.
+- `/api/ai/recommend` — suggests the next skill from a **structured, anonymous stats summary** (no names, photos, voice).
+- `/api/ai/variants` — drafts candidate question variants. Output is marked **draft**, must pass the validators (A9), and is never auto-published.
+- **Hard rules:** AI never decides whether an answer is correct, never invents or changes a score, and never sees a child's personal data. Under-13 profiles use only pre-approved stored explanations (no live Gemini calls). Always have a non-AI fallback so the app works if the AI call fails.
+
+## A4. Brand and design system
+
+The logo (uploaded image) is a friendly cream brain with round violet glasses, a thinking pose and a small book, on a violet rounded-square tile, with lime lines bursting from its head. Use the uploaded PNG as the app icon, splash and store art. It has black corners (no transparency), so for in-app use recreate Quo as SVG/CSS from the same shapes (A5).
+
+### Colour tokens (sampled from the logo)
+
+| Token | Hex | Use |
+|---|---|---|
+| `--kq-violet` | `#5C11ED` | Primary buttons, links, active tab, charts. White on it ≈ 7.6:1 |
+| `--kq-night` | `#1E0B5C` | Headings, dark cards, share-card background. Lime on it ≈ 13.6:1 |
+| `--kq-lime` | `#CEF818` | Streak, completed day, celebrations, "Play". **Only on night or violet surfaces; text on lime is night purple. Never lime on white (≈ 1.2:1).** |
+| `--kq-orchid` | `#B455FC` | Gradients and decoration. Never small text on white |
+| `--kq-lavender` | `#F5F0FF` | Tinted sections and chips |
+| `--kq-lime-pale` | `#EFFCA8` | Gentle emphasis chips, "question" tile |
+| `--kq-muted` | `#5B4C9A` | Secondary text on light (≈ 6.4:1) |
+| `--kq-cream` | `#FEFBED` | Brain cream, share-card accents |
+| `--kq-amber` | `#FFB020` | "Not this time" feedback (calm, never alarming) |
+| `--kq-violet-deep` | `#3A0AA8` | Button bottom shadow / pressed state |
+
+### Light and dark themes (define as CSS variables; default follows the phone setting; user can override)
+
+| Role | Light (Warm Cream) | Dark (Deep Ink) |
+|---|---|---|
+| Background | `#FAF9F5` | `#171725` |
+| Surface (cards) | `#FFFFFF` | `#211B3A` |
+| Surface 2 / tint | `#F5F0FF` | `#2B2350` |
+| Text | `#1E0B5C` | `#F5F0FF` |
+| Muted text | `#5B4C9A` | `#B7A9E8` |
+| Link / accent text | `#5C11ED` | `#B79CFF` (violet on dark ink is only ≈ 2.3:1, so use the lighter tint for text; keep `#5C11ED` for filled buttons with white text) |
+| Border | `#E4DCF7` | `#3A3163` |
+
+Verify every text/background pair with a contrast check (WCAG AA: 4.5:1 normal, 3:1 large). **Never show correct/wrong using colour alone:** always pair with an icon, a label and (optionally) sound.
+
+### Shape, depth, spacing
+
+- Radius system (use only these): small buttons/inputs 12–16, large buttons/cards 16–24, bottom sheets 24–32, pills 999, lesson nodes 50%.
+- Spacing scale: 4, 8, 12, 16, 24, 32, 48. Screen side margins 20. Card padding 16–20.
+- Primary button: violet fill, white 800-weight label, a 4 px `--kq-violet-deep` bottom edge; on press it moves down 2–4 px. Secondary: surface fill with violet 2 px border. Lime button only on night/violet surfaces.
+- Shadows are soft and used sparingly. No heavy shadow on every component.
+
+### Type scale
+
+Heading 26–32 · Section 20–24 · Question 22–26 · Body **17+** · Button 16–18 · Support 13–14. Streak and score numbers use weight 900. All text scales with the phone's large-text setting and an in-app text-size control (rem units).
+
+### Motion
+
+UI transitions 150–300 ms; reactions 300–600 ms and interruptible; milestone bursts ≤ 1.5 s; the daily "streak +1" is a small pop, **not** a big animation. Provide a **Reduce Motion** path (still image or fade) wherever motion appears; honour the OS setting. Calm during thinking, lively after answering.
+
+### Age-adaptive tokens (the whole UI re-themes per mode)
+
+| Mode | Base font | Min touch target | Radius scale | Motion | Density | Nav |
+|---|---|---|---|---|---|---|
+| 3–4 Tiny | 24 | 80 px (≈2 cm) | ×1.5 | Playful, slow | Very low | 3 big buttons |
+| 5–7 Little | 22 | 72 px | ×1.4 | Playful | Low | 4 tabs, no Friends |
+| 8–12 Explorer | 18 | 56 px | ×1.2 | Medium | Medium | 4 tabs, no Friends |
+| 13–17 Teen | 17 | 48 px | ×1 | Medium | Standard | 5 tabs |
+| 18–35 Adult | 17 | 48 px | ×1 | Standard | Standard | 5 tabs |
+| 36–60 Classic | 18 | 52 px | ×1 | Calm default | Standard | 5 tabs |
+| 60+ Comfort | 20 | 60 px | ×1 | Minimal | Low | 5 tabs, labelled icons |
+
+**Comfort settings are available to everyone** (text size, reduced motion, extra time, high contrast, simple layout, dyslexia-friendly font option, left-hand reach). Do not assume ability from age.
+
+## A5. Quo, the brain mascot
+
+Quo is the cream brain from the logo (round violet glasses, small book, lime burst lines). Build `<Quo expression size animate />` as SVG/CSS so it works on any background, with a **swappable asset map** so final Rive/Lottie or illustrator art can replace it without touching screens.
+
+**8 expressions**
+
+| # | Expression | Used for |
+|---|---|---|
+| 1 | Welcome (wave) | Splash, welcome, "welcome back" |
+| 2 | Thinking (hand on chin, from the logo) | Starter check intro, loading |
+| 3 | Correct (thumbs up) | Right answer |
+| 4 | Celebrate (arms up, lime burst) | Session complete, milestones |
+| 5 | Encourage (warm smile, head tilt) | Wrong answer, comeback, hard question |
+| 6 | Hint (lime bulb lines) | Hint panel |
+| 7 | Rest (sleepy, soft) | Pause mode, evening reminder art |
+| 8 | Proud (holds a badge/book) | Level-up, 30/100/365-day moments |
+
+**Rules:** Quo is a guide, not a button and never an answer option. Do not put Quo on every empty space; keep question screens clean (only a small reaction chip in the feedback panel). Quo may speak in short speech bubbles using the approved copy deck (Part C). Little modes may show Quo larger. Provide an optional one-time short logo animation on the splash screen (feature flag, default on).
+
+## A6. Identity: cartoon avatar or profile photo
+
+Every user picks **one** identity (switchable later): **Cartoon Avatar** or **Profile Photo**. Keep one consistent frame across leaderboards, friends, profile and share cards.
+
+**Pathway 1: Avatar Builder (default, works offline, no personal data)**
+Layered SVG, recolourable with one mask per garment, **9 editable traits**: **skin tone** (12+ tones, never premium-locked), **face shape** (5), **eyes** (shape + colour), **hair style** (age-appropriate list, including hijab, turban, curls, braids), **hair colour** (16), **outfit** (top + colour/pattern; include kurta and regional wear), **accessory** (glasses, cap, headphones, graduation cap), **pet companion** (dog, cat, bird, rabbit + colour), **background** (gradients, sparkle, simple scenes). Also provide a frame/badge chooser.
+- Offer **at least 12 starter presets** across male, female and a **neutral** option, spread over child, teen and adult bands.
+- Render order: background → pet → back hair → body → footwear/bottoms → tops/outerwear → face → front hair → eyewear/headwear → props → frame.
+- Save a small **JSON recipe** (not only an image), for example:
+`{ "version":1, "base":"F-A-01", "skin":"tone_07", "face":"oval", "eyes":{"shape":"almond","color":"brown"}, "hair":{"style":"side_ponytail","color":"black"}, "outfit":{"top":"tee:yellow","bottom":"leggings:charcoal"}, "accessory":["glasses_round:black"], "pet":{"type":"dog","color":"black"}, "background":"gradient_violet" }`
+- Style: soft studio look with glossy highlights in the logo palette, not a flat clipart look.
+- Unlock tiers: **Free** (all base avatars, all skin tones/hair textures/head coverings, core outfits), **Earned** (graduation cap, seasonal items, special poses via streaks/achievements), **Premium** (extra outfits, pets). Show paid items to **parents** for child profiles.
+
+**Pathway 2: Profile Photo (optional)**
+Flow: choose photo → **crop and zoom** (circle/rounded-square preview with pinch/slider) → **privacy controls** (visible to: only me / friends / nobody) → save. Provide one-tap **delete photo**. The photo is stored locally in the prototype, is **never** used as an AI input, and is **off by default for under-13** (parent must approve) and shows a consent notice for under-18.
+- **"Magic Mode"** (AI cartoon-clip effects from a third-party provider) is a **stub only**: show a disabled "Coming soon" card with the consent and age rules designed, no real calls.
+
+## A7. Age modes (all active from the first build)
+
+| Mode | Experience | Score shown | Safety flags |
+|---|---|---|---|
+| **3–4 Tiny** | Parent sets up; voice-first, pictures only, 4 questions, ≤1 min, no reading, no timers | No IQ, no levels. Stars and "skills explored" | No ads/friends/sharing/photo/live AI; reminders go to the parent only |
+| **5–7 Little** | Voice + pictures, 6 questions, star garden grows instead of streaks | Stars, garden | Same as Tiny |
+| **8–12 Explorer** | 8–10 questions, gentle timers only in speed tasks, weekly goals | Skill levels, no public rank | No ads; parent controls; no friends/sharing |
+| **13–17 Teen** | Full tasks, streaks, achievements, invite-only friends | Practice profile; no IQ | Parental-consent notice (India under 18); no targeted ads; consider no ads |
+| **18–35 Adult** | Full app, leagues (optional), sharing, rewarded ads | Starter profile (range only after future calibration) | Standard privacy controls |
+| **36–60 Classic** | Same as Adult with calmer motion and slightly larger text default | Same as Adult | Same as Adult |
+| **60+ Comfort** | Larger text and controls, extra time by default, calm reminders, simple labelled nav | Same as Adult, compared within own history | Clear contrast, no speed pressure outside speed tasks |
+
+Start with a **neutral age screen** (a date-of-birth picker or age-range chooser with **no default value** and no wording that nudges users to claim to be older). **Unknown age = child treatment.** Family profiles are managed by a parent.
+
+## A8. The 10 practice areas
+
+| # | Area | Task types | Little-learner version | Supply |
+|---|---|---|---|---|
+| 1 | Verbal comprehension | Meanings, similarities, opposites | Match spoken word to picture | Written |
+| 2 | Fluid reasoning | Matrices, rules, odd one out | Complete a colour/shape pattern | Generated + review |
+| 3 | Working memory | Reverse order, update and recall | Repeat then reorder pictures | Generated |
+| 4 | Processing speed | Symbol match, quick search | Tap all the stars | Generated |
+| 5 | Visual-spatial | Rotation, folding, block fitting | Fit the shape | Generated + review |
+| 6 | Quantitative reasoning | Series, quantities, word problems | Which group has more? | Generated + written |
+| 7 | Crystallized knowledge | Age-fitted general knowledge | Animals, objects, daily life | Written |
+| 8 | Short-term memory | Recall exactly what was shown | Find the card just seen | Generated |
+| 9 | Long-term retrieval | Learn pairs, recall later; word fluency | Recall a picture pair later | Generated + written |
+| 10 | Logical and abstract | Analogies, deductions, categories | What belongs together? | Written + review |
+
+Areas overlap (for example verbal with knowledge), so they are **10 practice areas, not 10 independent measurements**. Each area has its own rating and history. Each day covers **2 areas**, rotating through all 10 every 5 days.
+
+## A9. Content engine (core data model and quality gate)
+
+**Item schema (zod)**
+`id, area, scenarioCategory?, ageMode[], difficultyLevel(1–5), itemRating, language, type, stem, options[], correctIndex|answer, explanationSteps[], hints[2], generator?{name,version,seed}, variantGroup, reviewer, status(draft|review|pilot|live|retired), tags[]`
+
+**Quality gate (code-enforced for every generated item):** exactly one correct answer, no duplicate or near-duplicate options, readable length, distractors are plausible, seed stored. A generated item that fails is discarded, never shown.
+
+**Hand-crafted vs generated:** hand-write the onboarding items and levels 1–2 for every area (a bad generator in week one hurts retention most). Use generators for pattern, number, rotation, memory and speed work.
+
+**Generators to implement**
+- **Number series (quantitative/fluid):** arithmetic, geometric, alternating, growing differences (2, 5, 10, 17, 26 → +3,+5,+7,+9), squares/cubes, Fibonacci-like. Levels 1–5.
+- **Matrices (fluid):** 3×3 grid, rules on shape count, rotation, size, fill pattern (use pattern **and** colour, never colour alone). Distractors change one attribute.
+- **Rotation (visual-spatial):** asymmetric polyomino or glyph rotated 90/180/270 with mirrored distractors, drawn in SVG.
+- **Memory grids (short-term):** show N highlighted cells for a set time, then recall. **Working memory:** reverse order and update-and-recall (digit/picture sequences).
+- **Symbol search (processing speed):** grid of similar symbols, tap the target. Score accuracy first; add time bands only here.
+- **Long-term retrieval:** show pairs, run other items, then ask for recall in the same session **and** again via the revision scheduler on later days.
+- Written areas (verbal, knowledge, logic): ship a hand-written seed bank, with explanations and hints.
+
+**Seed bank for the prototype:** at least **100 reviewed-style items** (10 per area spanning levels 1–5), a separate picture/emoji set for Tiny/Little (≥ 6 per area), and **Hindi adaptations (not literal translations)** of the 20 starter-check items. Provide an authoring script so more can be added in batches later. Target in production: 135 per area per age mode.
+
+**Real-world scenario tag:** ~**20–30%** of daily items use a scenario wrapper in one of five categories: **Everyday life, Travel and navigation, Time and planning, Memory and observation, Logic and problem-solving.** Rule: teach the principle, then vary the situation. Example: *3, 6, 9, 12, ? → "A shop puts 3 apples in each bag. How many in 4 bags?" → "4 buses carry 3 passengers each."* Every scenario item is still tagged to one of the 10 areas.
+
+**Reshuffle rules:** choose areas for today, pick difficulty from ratings, **exclude items seen in the last 30 days** when the pool allows, shuffle question and option order (keep numeric order where it matters), and block recent repeats. A "Report this question" button is on every question.
+
+## A10. Navigation and screen map
+
+**Bottom tabs (5):** **Home · Practice · Growth · Friends · Me.**
+Under-13 modes hide **Friends** (and show a simplified 3–4 item bar per A4).
+
+| Area | Screens |
+|---|---|
+| First run | Splash (logo), Welcome, Age (neutral), Language, Comfort settings, Parent gate / consent (when required), Identity (avatar or photo), Goal and reminders (skippable), Why are you here (motivation), Unscored practice question, Starter check, Result, First task, Save progress (optional account), Notification ask (after first success), Widget offer |
+| Home | Header (streak, XP, tries dots or hearts), greeting with avatar, **Today's Brain Challenge** card, **Daily KnowIQ Puzzle** card, week ring, **Brain Path** (compact), revision card with "why", daily missions |
+| Session | Intro, Question (all types), Feedback (5 types), Summary, Celebration |
+| Practice | Recommended (with reasons), Mistakes notebook, By area, Scenario practice, Review due |
+| Growth | 10-area skill map, trends, weekly summary, monthly unseen-item check, mistakes insight, premium deep stats |
+| Friends (13+) | Invite code, friends, shared streak, co-op weekly goal, optional league (18+, off switch), block/report |
+| Me | Profile and avatar/photo, achievements, streak calendar, parent area, reminders, accessibility, privacy, subscription, language, help, feedback, **delete account**, dev tools (hidden) |
+| System | Paywall, rewarded-ad prompt (mock), error, empty, offline, update-required |
+
+**10 flows to make clickable end to end**
+1. First run → starter check → result · 2. Daily session · 3. Wrong answer → revision loop · 4. Streak (freeze, repair, pause, milestone) · 5. Daily puzzle → share card · 6. Practice and mistakes notebook · 7. Growth and monthly check · 8. Friends, invite code, league · 9. Premium, hearts, rewarded ad · 10. Parent area, child mode, consent, account deletion.
+
+*(If your README's Flows A–J differ from these, tell AI Studio to map them: A–J = Flows 1–10 in that order.)*
+
+---
+
+# PART B — PHASE PROMPTS (paste one at a time)
+
+## Phase 1 — Foundation, design system, onboarding
+
+> Using the Master Prompt, build Phase 1.
+> 1. Scaffold the architecture in A3: folders, platform abstractions with web fallbacks, `LocalDataService`, `AuthorityService`, i18n (English + Hindi, structure for more), feature flags.
+> 2. Implement `tokens.css` and the Light/Dark themes in A4, plus the age-adaptive token sets (A7). A theme and age-mode switcher must exist in the hidden dev menu for testing.
+> 3. Build primitives: Button (primary, secondary, lime-on-dark, disabled, loading), Card, Chip, Tag, Progress bar, Ring, Bottom sheet, Toast, Dialog, Input, Toggle, Tab bar, Top bar, Empty state, Skeleton, Icon set. Every one documented on a hidden `/dev/components` page in all themes and age modes.
+> 4. Build `<Quo />` with all 8 expressions (A5) and the splash using the uploaded logo.
+> 5. Build onboarding exactly per the First-run list in A10: neutral age screen (no default), language, comfort settings, parent gate/consent when required (mock verifiable consent for under-18), identity (avatar builder or photo, A6), goal, reminders (skippable, explain why before asking), motivation (Curiosity, School or exam prep, Career or competitive exams, Memory and focus, Family fun).
+> 6. Allow guest play; account creation is optional and only to save across devices (mock Google/Apple/email).
+>
+> **Acceptance:** all screens work in light/dark and all 7 age modes; touch targets meet A4; nothing relies on colour alone; Reduce Motion works; state persists after refresh.
+
+## Phase 2 — Content and adaptive engine
+
+> Build the engine and content from A8–A9, as pure TypeScript with no UI dependency so it can be ported later.
+> 1. `rng` (seeded), item schema (zod), validators, the generators listed in A9, and the seed bank (≥ 100 items + picture sets + Hindi starter items).
+> 2. **Elo engine (hidden per-area ratings):**
+>    - Expected success `P = 1 / (1 + 10^((itemRating − userRating)/400))`.
+>    - For 4-option items use `P_shown = 0.25 + 0.75·P` so guesses don't inflate ratings.
+>    - Select the next item to aim at **about 80% expected success**: for 4-option items about **176 points below** the user rating; for open-answer items about **241 below**.
+>    - Update: `new = old + K·(result − expected)`. User K = 40 for the first 30 answers in an area, then 16. Item K = 16 until 200 attempts, then 8 (opposite direction).
+>    - Hand-set item ratings by level: L1 800, L2 900, L3 1000, L4 1100, L5 1200. New users start at 1000, then are set from the starter check.
+>    - **Safety net (keep):** last 20 answers per area: above 85% → raise one step; 70–85% → hold; below 70% → lower one step and show a worked example; two wrong in a row → next item slightly easier.
+>    - Processing speed uses time bands plus accuracy with its own rating rule.
+> 3. **Session planner:** two areas per day on a 5-day rotation; default session 10 questions mixing about **5 new, 3 scheduled reviews, 2 mistake revisions** (skip a slot if nothing is due, never force it). Also: Quick Challenge (5 q, ~1–2 min), Daily Challenge (10 q, 2–3 min), Deep Practice (15–20 q). One 10-question session = one "try". Little modes use shorter sets (A7).
+> 4. **Smart Revision scheduler:** intervals **1, 3, 7, 16, 30 days**. Correct without hint → lengthen; correct with difficulty → hold/slightly lengthen; wrong → shorten; repeatedly wrong → worked example then retest; repeated success → long-term check; long-term failure → reintroduce. Review questions must be **new variants of the same concept**, never the identical question. A single miss is **not** a permanent weakness; label "needs practice" only after repeated misses (≥ 2 within 14 days).
+> 5. **Starter check:** 20 questions (2 per area, about 6–8 min), pause and skip allowed, one unscored practice question first. Use **difficulty-aware scoring**, not plain percent-correct. Output the **KnowIQ Starter Profile (beta)**: per-area level 1–5 plus labels *Strong / Developing / Needs practice*. No IQ number. Kids get a playful "discovery game" version instead.
+> 6. **Dev tools (hidden):** **Engine Lab** (simulate users of different true skill and check most sessions land at 70–90% success, show rating drift), **Item Health** (after ≥ 200 attempts flag an item whose real success is more than 15 points below predicted; flag high skip/quit; show report rate), **Content Review** list with status workflow draft → review → pilot → live → retire.
+>
+> **Acceptance:** Engine Lab shows average success near 80% for simulated users; no generated item fails the validator in 10,000 runs; the same seed reproduces the same item.
+
+## Phase 3 — Session, question types, feedback, tries
+
+> Build the session experience.
+> **Screen anatomy:** top bar (close, progress bar, tries dots or hearts) · question area · answer area · bottom action area (Check / Continue) · feedback sheet that slides up from the bottom. Keep XP, shop and social out of the question screen.
+> **Question types:** multiple choice (2–4 options, large targets), number pad/typing, pattern tiles, drag-to-order, pairs matching, memory flash-then-recall, symbol search (tap grid), rotation choose, odd-one-out, picture-match with voice. Read questions aloud with `tts` for Tiny/Little and as an option for everyone; provide captions or text for any audio.
+> **Feedback (immediately after every answer; keep the explanation clearer than it is fast):**
+> 1. *Correct* — lime panel with night text, check icon, "Correct!", a one-line reason, small Quo thumbs-up reaction (300–600 ms).
+> 2. *Not this time* — amber panel, icon, the correct answer, **step-by-step** reasoning (e.g. 3 × 2 = 6, 6 × 2 = 12 …), and "That's okay. Now you know the pattern."
+> 3. *Hint* — up to 2 progressive hints that help reasoning without giving the answer.
+> 4. *Step-by-step* explanation for hard numerical and logic items.
+> 5. *Comeback* — after several misses, Quo offers "This one was tricky. Let's try a simpler example together" with a guided example.
+> **Skill-specific explanation focus:** verbal (meaning/context), fluid (the rule), working memory (what to hold), speed (accuracy first, no "hurry" nagging), visual-spatial (rotation/position), quantitative (calculation/relationship), knowledge (fact + short reason), short-term (what was shown), long-term (the connection), logic (the rule/deduction).
+> **Flow after each answer:** record answer and time → deterministic answer check (never AI) → feedback → update ratings and review queue → pick the next item.
+> **Tries:** each profile gets **3 free tries/day** (3 dots). Premium also shows a hearts row (extra-try wallet, 5/day, refills at local midnight, **never lost by wrong answers**, never needed to keep a streak). Daily cap on extra tries: 5.
+> **Results screen:** accuracy, XP, streak update, areas practised, review plan, Quo celebrate. No ad before the result.
+> **After 3 tries:** adults 18+ see an optional **mock rewarded-ad** prompt that states the reward first ("Watch one ad to unlock one extra 10-question session") with a clear **"Not now"**; if the ad fails to load, say so and never block the streak. Teens: no personalised ads (default none). Under-13: stop with "Great work today."
+> Add a **Report this question** button and a pause/exit with a "your progress is saved" confirmation.
+>
+> **Acceptance:** all question types are keyboard and screen-reader usable; feedback never depends on colour alone; Reduce Motion works; offline sessions run from cache.
+
+## Phase 4 — Home, streaks, gamification, Practice, Growth
+
+> **Home:** per A10. The **Brain Path** is a winding vertical path of rounded nodes (completed, current, locked, review, puzzle, weekly check) that mixes new lessons with revision; one obvious next action. For Tiny/Little replace the path with a **star garden** that grows.
+> **Streak system**
+> - First completed session of the day earns the streak; more sessions that day add nothing. Score never matters.
+> - Freeze: earn 1 per 7 completed days, hold up to 2, applied automatically when eligible.
+> - Repair (feature flag, **prototype and test**): within 48 hours, complete 2 sessions to restore; once per missed day; no payment or ad; not if a freeze already covered that day.
+> - Weekly ring: 5 of 7 days earns a weekly badge even if the long streak broke.
+> - Pause: holiday/illness up to 14 days; streak protected; no pressure reminders.
+> - Milestones: 3 First Steps, 7 One Week Champion, 14 Consistency Explorer, 30 Monthly Achiever, 50 Dedicated Thinker, 100 Cognitive Champion, 365 KnowIQ Legend. Each has a unique badge. Small celebration at 7, larger with Quo "Proud" at 30, special at 100 and 365.
+> - Decide the "local day" using the device timezone plus server-style checks; handle travel fairly; make completion and streak updates **idempotent** (no duplicate credits); define day start/end exactly.
+> - Children: stars and garden, **no broken-streak or loss messages**.
+> **Gamification:** XP: 5-question quick = 5, 10-question session = 15, read all explanations = +5, daily challenge = +10, weekly challenge = +50, new milestone = +25. **Anti-rush:** no XP bonus if answers are submitted implausibly fast (non-speed items) or randomly. Levels: 1–5 Curious Beginner, 6–10 Skill Explorer, 11–20 Brain Adventurer, 21–35 Logic Master, 36–50 Cognitive Champion, 51+ KnowIQ Legend (engagement levels, not intelligence). Achievements in four groups: Daily, Consistency, Skill (based on demonstrated performance across several items, never one lucky answer), Comeback. **Daily missions (3):** complete today's challenge, practise two skill areas, review three mistakes. **Weekly quests:** five sessions, all ten areas, ten mistakes reviewed, three visual challenges. No virtual currency or shop in this version.
+> **Daily KnowIQ Puzzle:** one original puzzle per day, the same for everyone in an age mode, released at local midnight; one clear explanation; optional spoiler-free share card; no requirement to share.
+> **Practice tab:** recommended activities **with a reason** ("You often mix up these patterns. 3 minutes?"), Mistakes notebook (question, your answer, correct answer, explanation, attempts, last/next review, retention history), by-area practice, scenario practice (5 categories), review-due list. Add a **"Why this question?"** card explaining in plain words why an item was chosen (no ratings shown).
+> **Growth tab:** 10-area skill map (radar via recharts), per-area trend with an uncertainty band, weekly summary with "one thing you improved", monthly check using **unseen items**, mistakes insight. Label everything "Skill growth on KnowIQ tasks". Premium adds deep stats (e.g. Memory versus Logic breakdown), longer history and month comparisons: **more detail about the same honest data, never a better-looking score.**
+>
+> **Acceptance:** simulate 40 days with a date override in the dev menu and verify streak, freezes, pause, repair, weekly ring, review intervals and milestones behave exactly as specified.
+
+## Phase 5 — Social, sharing, premium, parent area, settings
+
+> **Friends (13+ only):** invite-code friends, shared streak, cooperative weekly goal (all with clearly labelled **demo data**), optional weekly league for adults 18+ with an **off switch**, block and report everywhere users see each other. No open chat. No public IQ ranking. Reduce social pressure option.
+> **Share cards:** generate PNG cards (canvas) via the Web Share API. Provide **10 switchable achievement templates**: Streak Flame, Milestone Badge, Weekly Ring, Daily Puzzle Grid (spoiler-free), Skill Spotlight, Level-Up, Comeback, Starter Profile, Monthly Growth, Mistake Master. Cards show logo/Quo stamp, streak or milestone only. **Never** include answers, full name, age, school, location, and hide any score range unless an adult opts in. Off for under-13. Never require sharing to unlock anything.
+> **Premium (mock billing):** tiers per A2. Free always: starter check and result, daily puzzle, 3 tries, strengths by area, weekly summary, explanations, mistakes notebook, streak and freezes, offline play, optional rewarded ads. Premium: no ads, hearts (extra tries), deep cognitive stats, longer trend history and comparisons, monthly progress report, family profiles. The paywall shows price placeholder (`price TBD`), billing period, renewal and cancel steps, **Restore purchase**, and a visible "Continue free" option. No fake countdowns, hidden trials or confirm-shaming. Never sell scores, data or loot boxes.
+> **Parent area (behind a parental gate** such as a hold-to-confirm plus an adult-level question): child profiles, reminders sent to the parent, consent status, data export and delete, paid-item approval, family profiles (premium).
+> **Settings (Me):** account, language, learning goal, notifications (time, categories, max 1/day by default, auto-reduce if ignored, easy off, promotional pushes separate opt-in), accessibility (text size, reduced motion, extra time, captions, high contrast, dyslexia-friendly font, left-hand), privacy (profile visibility, photo, data controls), subscription, help centre, feedback form, **delete account (in-app, required by Apple)**.
+> **Notifications and widget (web mock):** ask permission only after the first success with a plain explanation and "Later". Draft copy from Part C. Build in-app **widget previews** (small: streak; medium: week ring + task; states: not done, done, evening) and the install guidance cards (Android: "Add widget"; iPhone: 3-step animation). Real widgets are native SwiftUI/Kotlin work for later.
+>
+> **Acceptance:** under-13 profiles cannot reach Friends, sharing, ads, photo upload or live AI under any route; account deletion removes all local data.
+
+## Phase 6 — Accessibility, polish, QA, store handoff
+
+> 1. Audit and fix: WCAG AA contrast, 44–48 px minimum targets (larger by mode), full screen-reader labels, focus order, dynamic text to 200%, colour-blind safety (pattern + icon, lime and violet already differ strongly in lightness; verify), Reduce Motion, captions for any audio, no time pressure outside speed tasks.
+> 2. Add error, empty, loading (skeleton), offline and update-required states for every screen.
+> 3. Write `ASSUMPTIONS.md`, `README.md` (how to run), and `CAPACITOR_HANDOFF.md`.
+> 4. Capacitor handoff notes: wrap the build with `@capacitor/core`, add iOS and Android; swap platform fallbacks for `@capacitor/local-notifications`, `@capacitor/haptics`, `@capacitor/share`, `@capacitor/preferences`; replace the mock ad provider with a Families-compliant ad SDK for adults only; replace mock billing with store billing (Play Billing / StoreKit, e.g. via RevenueCat); move `AuthorityService` and the Supabase adapter server-side; native widgets in SwiftUI and Kotlin.
+> 5. Store asset checklist in `CAPACITOR_HANDOFF.md`: 1024×1024 iOS icon without transparency; Android adaptive icon (foreground/background, brain inside the safe zone); flat one-colour notification icon; privacy policy; data-safety/target-age declarations; account deletion; clear subscription terms.
+> 6. Run the **Acceptance Checklist** (Part E) and list failures.
+
+---
+
+# PART C — Copy deck and banned phrases
+
+**Tone:** warm, honest, short, never shaming. For under-13 use encouragement only.
+
+| Moment | Never say | Say instead |
+|---|---|---|
+| Weak area | "Your memory is poor." | "Memory has the most room to grow. Try 2 minutes today." |
+| Low result | "You are below average." | "This is your starting line. Let's see how far you move." |
+| Wrong answer | "Wrong again!" | "Not this time. Here's the trick." |
+| Streak at risk | "You will lose everything." | "One short task keeps your 12-day streak." |
+| Missed days | "You gave up." | "Welcome back. Your progress is still here." |
+| Declining an ad | "No, I don't want to improve." | "Not now" |
+| Out of free tries | "You ran out. Pay to continue." | "Great work today. More tries are ready whenever you want them." |
+| Opening challenge | "Think you're smart? Probably not." | "Which of your 10 skills will surprise you?" |
+
+**Notification drafts (max one a day, user-chosen time):** "Your 2-minute KnowIQ challenge is ready!" · "Your daily challenge is waiting." · "One short session can keep your streak going." · "Welcome back! Let's explore today's challenge." · "Amazing! You completed 5 days this week."
+
+**Banned in all copy:** "Raise your IQ", "certified IQ", "diagnose", "genius", "guaranteed", "lose everything", "you failed", "last chance" countdowns, any guilt line from Quo.
+
+---
+
+# PART D — Assumptions I made and why (override any of these)
+
+1. **Build target = web app, Capacitor-ready.** AI Studio Build creates web apps (React front end plus a Node server) and also offers a native Android option; the Android option does not cover the App Store, so a single React codebase wrapped by Capacitor is the best fit for **both** stores. Your v2 plan preferred Flutter; keep all logic in pure TypeScript (`engine/`) so it can be ported to Flutter later if you still want that.
+2. **Quo is the brain mascot** (your later decision), so v2's "brain is logo only" is superseded.
+3. **7 age modes** from your README, with behaviours mapped from v2's 6 modes.
+4. **5 tabs** (Home, Practice, Growth, Friends, Me); v2 said 4, the README says 5. Friends is hidden for under-13.
+5. **All ages active in the first build**, as you asked. Store rules make this the hardest option: Google Play requires Families-certified ad SDKs for children, and Apple's Kids Category generally prohibits third-party ads and analytics. Mitigation built into the prompt: no ads or analytics identifiers for under-13, parent-managed profiles, no live AI for children. Get legal review before launch. DPDP duties for under-18 start mid-May 2027 per your v2 notes; build for them now.
+6. **Languages:** English and Hindi, with i18n ready for Gujarati. Hindi items are adapted, not mechanically translated.
+7. **Backend:** local data now; Supabase adapter planned (relational items and ratings fit it better than Firebase).
+8. **Magic Mode** (AI cartoon clips) is a stub because commercial licence, pricing and consent rules are unconfirmed.
+9. **Light background** uses the README's `#FAF9F5` with v2's lavender as the tint, and dark uses `#171725`.
+10. **Numbers** (Elo K-values, XP, caps, hearts) are design proposals to test, not research findings.
+
+**New features added beyond your README (from gaps in your research documents):** Brain Path, Practice tab with reasons, "Why this question?" card, scenario questions with the 5 categories, parent dashboard and gate, weekly quests, offline pack with plausibility checks, Engine Lab and Item Health dev tools, widget previews, 10 share-card templates, comfort settings for everyone, dyslexia-friendly font option.
+
+---
+
+# PART E — Acceptance checklist (AI Studio must pass all before you accept the build)
+
+- [ ] No IQ number appears anywhere; the disclaimer and "Starter Profile (beta)" are present
+- [ ] Streak depends only on completing one session
+- [ ] Wrong answers never cost XP, hearts, tries or the streak
+- [ ] No ad appears during a question, before a result, in explanations, widgets or notifications
+- [ ] Under-13 and unknown-age profiles: no ads, friends, sharing, photo upload, live AI
+- [ ] AI is never used to check answers or change scores; non-AI fallback works
+- [ ] Engine Lab shows ~80% average success and the 70–90% safety net works
+- [ ] Review questions are new variants, not repeats; 30-day repeat exclusion works
+- [ ] All 10 areas are playable; every item has an explanation and 2 hints
+- [ ] Light/dark and all 7 age modes work on every screen
+- [ ] Colour is never the only signal for correct/wrong
+- [ ] Reduce Motion, text scaling to 200%, screen-reader labels verified
+- [ ] Works offline for ~3 days of sessions; rewarded-ad option hidden offline
+- [ ] Account deletion removes all data; parental gate protects the parent area
+- [ ] `ASSUMPTIONS.md`, `README.md`, `CAPACITOR_HANDOFF.md` exist
+
+# PART F — What to upload or send AI Studio alongside the prompts
+
+1. `KnowIQ.png` (logo master; also ask a designer for a transparent vector version and a full-bleed square for icons)
+2. Optional: your README, `tokens.json` and the 104-screen inventory, so AI Studio can match them exactly
+3. Optional: reference screenshots (Duolingo path, streak calendar, feedback panels) for layout inspiration only. Do not copy their artwork.
