@@ -350,8 +350,8 @@ class LocalDataService(private val context: Context) {
 
     private fun decodeSnapshot(raw: String): PersistedSnapshot {
         val root = JSONObject(raw)
-        val pObj = root.getJSONObject("profile")
-        val avObj = pObj.getJSONObject("avatar")
+        val pObj = root.optJSONObject("profile") ?: JSONObject()
+        val avObj = pObj.optJSONObject("avatar") ?: JSONObject()
         val avatar = AvatarRecipe(
             baseId = avObj.optString("baseId", "N-A-01"),
             skinToneId = avObj.optString("skinToneId", "tone_06"),
@@ -399,7 +399,7 @@ class LocalDataService(private val context: Context) {
             challengeWins = pObj.optInt("challengeWins", 0),
             challengePlayed = pObj.optInt("challengePlayed", 0)
         )
-        val cObj = root.getJSONObject("comfort")
+        val cObj = root.optJSONObject("comfort") ?: JSONObject()
         val comfort = ComfortSettings(
             textScale = cObj.optDouble("textScale", 1.0).toFloat(),
             reduceMotion = cObj.optBoolean("reduceMotion", false),
@@ -413,7 +413,7 @@ class LocalDataService(private val context: Context) {
         )
         val themeMode = runCatching { AppThemeMode.valueOf(root.optString("themeMode")) }.getOrDefault(AppThemeMode.SYSTEM)
 
-        val stObj = root.getJSONObject("streak")
+        val stObj = root.optJSONObject("streak") ?: JSONObject()
         fun longSet(arr: JSONArray?): Set<Long> =
             if (arr == null) emptySet() else (0 until arr.length()).map { arr.getLong(it) }.toSet()
         fun strSet(arr: JSONArray?): Set<String> =

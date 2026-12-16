@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.avatar.IdentityConfigurator
 import com.example.avatar.UserIdentityAvatar
 import com.example.design.KqButton
@@ -103,10 +104,48 @@ fun MeScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showWidgetPreviews by remember { mutableStateOf(false) }
     var showAccountDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableIntStateOf(0) }
     var selectedShareTemplate by remember { mutableStateOf(ShareTemplate.STREAK_FLAME) }
     var feedbackText by remember { mutableStateOf("") }
     var exportMessage by remember { mutableStateOf<String?>(null) }
+
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = { Text("Privacy & Child Safety Policy") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Local-First by Default: Your profile, streaks, and puzzle history are stored locally on your device. You can delete everything anytime via Me → Delete Account & All Local Data.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.text
+                    )
+                    Text(
+                        text = "Optional Cloud Sync: If you sign in with Google, progress syncs to your private account document. Custom avatar photos stay strictly on your device.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.text
+                    )
+                    Text(
+                        text = "Under-13 Safe Explorer: Learners under 13 (or unknown age) have Friends, public sharing, leagues, and ads disabled, with adult settings protected by a Parent Gate.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.text
+                    )
+                    Text(
+                        text = "Educational Purpose: KnowIQ provides daily cognitive puzzles for personal practice and entertainment, not clinical or medical advice.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.mutedText
+                    )
+                }
+            },
+            confirmButton = {
+                KqButton(
+                    text = "Close",
+                    onClick = { showPrivacyDialog = false }
+                )
+            }
+        )
+    }
 
     if (showAvatarEditor) {
         AlertDialog(
@@ -549,6 +588,13 @@ fun MeScreen(
                     leadingIcon = Icons.Default.Widgets,
                     onClick = { showWidgetPreviews = true }
                 )
+                Spacer(Modifier.height(8.dp))
+                KqButton(
+                    text = "Privacy & Child Safety Policy",
+                    variant = KqButtonVariant.SECONDARY,
+                    leadingIcon = Icons.Default.Shield,
+                    onClick = { showPrivacyDialog = true }
+                )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = feedbackText,
@@ -587,20 +633,30 @@ fun MeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "KnowIQ? v1.0.0 · Tap 5× for Developer Lab",
+                    text = if (BuildConfig.DEBUG) {
+                        "KnowIQ v${BuildConfig.VERSION_NAME} · Tap 5× for Developer Lab"
+                    } else {
+                        "KnowIQ v${BuildConfig.VERSION_NAME}"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.mutedText,
                     modifier = Modifier
-                        .clickable {
-                            versionTaps++
-                            if (versionTaps >= 5) {
-                                viewModel.unlockDevTools()
+                        .then(
+                            if (BuildConfig.DEBUG) {
+                                Modifier.clickable {
+                                    versionTaps++
+                                    if (versionTaps >= 5) {
+                                        viewModel.unlockDevTools()
+                                    }
+                                }
+                            } else {
+                                Modifier
                             }
-                        }
+                        )
                         .padding(8.dp)
                         .testTag("dev_unlock_version")
                 )
-                if (state.devUnlocked) {
+                if (BuildConfig.DEBUG && state.devUnlocked) {
                     Spacer(Modifier.height(6.dp))
                     KqButton(
                         text = "Open Developer Lab & Tools",

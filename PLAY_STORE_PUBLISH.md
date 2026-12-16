@@ -89,9 +89,11 @@ Ready-to-upload assets generated in `play-store-assets/`:
 - **App Icon (512 × 512 PNG)**: `play-store-assets/app-icon-512x512.png`
 - **Feature Graphic (1024 × 500 PNG)**: `play-store-assets/feature-graphic-1024x500.png`
 
-Still needed before submitting to Production:
+- **Privacy Policy**:
+  - In-app Privacy & Child Safety Policy dialog available under **Me → Privacy & Child Safety Policy**.
+  - Static HTML policy ready to host at `public/privacy.html` — deploy it to a public HTTPS URL and paste that URL under **App content → Privacy policy**.
 - **Phone Screenshots** (at least 2, recommended 4–8): 16:9 or 9:16 PNG/JPG, min 320px, max 3840px (e.g., `1080×1920`). Capture from an Android emulator or device showing Onboarding, Home (Brain Path), Active Session, and Growth Radar.
-- **Privacy Policy URL**: Host your privacy policy on a public HTTPS URL and paste it under **App content → Privacy policy**.
+- **Firebase Config (`app/google-services.json`)**: Replace the placeholder `app/google-services.json` with your real Firebase project config for `com.aistudio.knowiq.mrrizu` before enabling cloud sign-in in production.
 
 ---
 
@@ -107,4 +109,4 @@ Still needed before submitting to Production:
   - **Account Deletion**: Implemented in-app at **Me → Delete Account & All Local Data** (wipes Room + DataStore).
   - **Data Collected**: Optional account/profile info (Firebase Auth/Firestore if enabled) and local learning progress.
 - **In-App Purchases / Billing**:
-  - If enabling paid tiers, replace the mock toggles in `KnowIqPaywallDialog` with Google Play Billing Library (`BillingClient`) before production release (see `STORE_RELEASE_NOTES.md`).
+  - Mock paywall toggles, mock rewarded ads, and Developer Lab are automatically disabled in release builds (`!BuildConfig.DEBUG`). Release builds run cleanly as 100% free without mock purchase dialogs. Integrate Google Play Billing Library (`BillingClient`) when ready to launch paid subscriptions.

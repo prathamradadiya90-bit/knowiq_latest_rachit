@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.StringsI18n
 import com.example.design.KqButton
 import com.example.design.KqButtonVariant
@@ -40,7 +41,7 @@ fun KnowIqPaywallDialog(
     val palette = LocalKnowIqPalette.current
     AlertDialog(
         onDismissRequest = { viewModel.setShowPaywall(false) },
-        title = { Text("KnowIQ Plus (Preview)") },
+        title = { Text(if (BuildConfig.DEBUG) "KnowIQ Plus (Debug Preview)" else "KnowIQ Plus") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -56,7 +57,11 @@ fun KnowIqPaywallDialog(
                     Text("• Sparks are never sold — cosmetic items stay earned", style = MaterialTheme.typography.bodyMedium, color = palette.text)
                 }
                 Text(
-                    text = "Price TBD · Monthly or Annual · Renews automatically unless cancelled in Play Store / App Store settings at least 24h before renewal.",
+                    text = if (BuildConfig.DEBUG) {
+                        "Debug build: toggle preview state below."
+                    } else {
+                        "KnowIQ is currently 100% free. Google Play subscriptions will be available in a future update."
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.mutedText
                 )
@@ -64,21 +69,17 @@ fun KnowIqPaywallDialog(
         },
         confirmButton = {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                KqButton(
-                    text = if (state.profile.isPremium) "Switch Back to Free Plan" else "Try Plus Preview (Mock)",
-                    onClick = { viewModel.toggleMockPremium(!state.profile.isPremium) }
-                )
-                KqButton(
-                    text = "Restore Purchase",
-                    variant = KqButtonVariant.SECONDARY,
-                    onClick = { viewModel.toggleMockPremium(true) }
-                )
-                TextButton(
-                    onClick = { viewModel.setShowPaywall(false) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Continue free")
+                if (BuildConfig.DEBUG) {
+                    KqButton(
+                        text = if (state.profile.isPremium) "Switch Back to Free Plan" else "Try Plus Preview (Debug)",
+                        onClick = { viewModel.toggleMockPremium(!state.profile.isPremium) }
+                    )
                 }
+                KqButton(
+                    text = "Continue free",
+                    variant = if (BuildConfig.DEBUG) KqButtonVariant.SECONDARY else KqButtonVariant.PRIMARY,
+                    onClick = { viewModel.setShowPaywall(false) }
+                )
             }
         }
     )
@@ -94,11 +95,15 @@ fun MockRewardedAdDialog(
 
     AlertDialog(
         onDismissRequest = { viewModel.dismissRewardedAdPrompt() },
-        title = { Text("Unlock 1 Extra Session") },
+        title = { Text(if (BuildConfig.DEBUG) "Unlock 1 Extra Session" else "Daily Sessions Complete") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Watch one short ad to unlock one extra session today (Adults 18+ only).",
+                    text = if (BuildConfig.DEBUG) {
+                        "Watch one short ad to unlock one extra session today (Adults 18+ only)."
+                    } else {
+                        "You've completed today's standard sessions. New sessions unlock tomorrow, and you can still practice in the Mistakes Notebook anytime."
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = palette.text
                 )
@@ -119,20 +124,22 @@ fun MockRewardedAdDialog(
         },
         confirmButton = {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                KqButton(
-                    text = "Watch Ad (+1 Session)",
-                    onClick = { viewModel.watchMockRewardedAd(simulateFailure = false) }
-                )
-                KqButton(
-                    text = "Simulate Ad Load Failure",
-                    variant = KqButtonVariant.SECONDARY,
-                    onClick = { viewModel.watchMockRewardedAd(simulateFailure = true) }
-                )
+                if (BuildConfig.DEBUG) {
+                    KqButton(
+                        text = "Watch Ad (+1 Session)",
+                        onClick = { viewModel.watchMockRewardedAd(simulateFailure = false) }
+                    )
+                    KqButton(
+                        text = "Simulate Ad Load Failure",
+                        variant = KqButtonVariant.SECONDARY,
+                        onClick = { viewModel.watchMockRewardedAd(simulateFailure = true) }
+                    )
+                }
                 TextButton(
                     onClick = { viewModel.dismissRewardedAdPrompt() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(copy.declineAdLabel)
+                    Text(if (BuildConfig.DEBUG) copy.declineAdLabel else "OK")
                 }
             }
         }
@@ -173,9 +180,9 @@ fun EnergyRefillDialog(
                         viewModel.startWorldTask(firstTaskId, isDailySpark = true)
                     }
                 )
-                if (state.effectiveAgeMode.isAdult && state.isOnline) {
+                if (BuildConfig.DEBUG && state.effectiveAgeMode.isAdult && state.isOnline) {
                     KqButton(
-                        text = "Watch Ad for +3 Bolts (18+ Mock)",
+                        text = "Watch Ad for +3 Bolts (Debug)",
                         variant = KqButtonVariant.SECONDARY,
                         onClick = { viewModel.watchRewardedAdForBolts() }
                     )

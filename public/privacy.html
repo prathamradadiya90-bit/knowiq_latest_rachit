@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KnowIQ — Privacy &amp; Child Safety Policy</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --text: #171725;
+      --muted: #525266;
+      --border: #E6E4DD;
+      --accent: #5C11ED;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12111B;
+        --surface: #1B1928;
+        --text: #F5F4FA;
+        --muted: #B6B4C6;
+        --border: #2E2B42;
+        --accent: #CEF818;
+      }
+    }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+    }
+    h1 { font-size: 1.6rem; margin: 0 0 6px; }
+    h2 { font-size: 1.15rem; margin: 24px 0 8px; color: var(--accent); }
+    p, li { color: var(--muted); font-size: 0.96rem; }
+    strong { color: var(--text); }
+    .subtitle { font-size: 0.88rem; margin-bottom: 20px; }
+    .footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>KnowIQ — Privacy &amp; Child Safety Policy</h1>
+    <p class="subtitle">Effective Date: December 2026 · Local-First by Default · Under-13 Safe Explorer</p>
+
+    <h2>1. Local-First Guest Play</h2>
+    <p>
+      You can use KnowIQ without creating an account. Your profile preferences, streaks, cognitive skill ratings, and puzzle history are stored locally on your device using Android Room and DataStore (or browser local storage on web).
+    </p>
+
+    <h2>2. Optional Cloud Sync &amp; Account Data</h2>
+    <p>
+      If you choose to sign in with Google, your cognitive progress may sync to your private user document in Google Cloud Firestore. Your email address is stored only in your private account record and is never shown publicly. Custom avatar photos selected via the Android Photo Picker remain strictly on your device and are never uploaded to public collections.
+    </p>
+
+    <h2>3. Under-13 Safe Explorer Mode (COPPA &amp; Google Play Families)</h2>
+    <p>
+      KnowIQ uses a neutral age selection screen with no default age and no age-upsell nudging. When a learner&apos;s age is under 13 (or unknown), KnowIQ automatically disables social Friends features, public sharing, leagues, photo uploads (unless parent-approved), and commercial advertising, and protects parent settings behind an Adult Parent Gate.
+    </p>
+
+    <h2>4. Permissions</h2>
+    <p>
+      KnowIQ requests only minimal permissions (<code>VIBRATE</code> for optional haptic feedback and <code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code> for optional cloud sync). Media selection uses Android&apos;s zero-permission Photo Picker.
+    </p>
+
+    <h2>5. Data Export &amp; Account Deletion</h2>
+    <p>
+      You can delete all local data and account records anytime inside the app under <strong>Me → Delete Account &amp; All Local Data</strong>.
+    </p>
+
+    <h2>6. Educational Disclaimer</h2>
+    <p>
+      KnowIQ provides daily cognitive puzzles for personal skill practice and entertainment. In-app ratings and mastery bands reflect puzzle performance only and do not constitute clinical, psychological, or medical advice.
+    </p>
+
+    <p class="footer">
+      <strong>Contact:</strong> For privacy questions or data deletion requests, contact the KnowIQ team via the developer email listed on the Google Play Store listing.
+    </p>
+  </main>
+</body>
+</html>

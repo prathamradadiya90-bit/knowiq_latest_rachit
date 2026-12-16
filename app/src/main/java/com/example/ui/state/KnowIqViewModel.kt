@@ -41,6 +41,8 @@ import com.example.platform.AndroidHapticsPlatform
 import com.example.platform.AndroidTtsPlatform
 import com.example.platform.NetworkChecker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -253,6 +255,7 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
 
     private var challengesListJob: Job? = null
     private var activeRoomJob: Job? = null
+    private val persistMutex = Mutex()
 
     private fun cloudRepoOrNull(): KnowIqCloudRepository? {
         val app = getApplication<Application>()
@@ -321,7 +324,10 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
             repo.syncUserProfile(
                 profile = snap.profile,
                 totalSparks = snap.gameProgress.sparks,
-                currentStreak = snap.streak.currentStreak
+                currentStreak = snap.streak.currentStreak,
+                xp = snap.streak.xp,
+                longestStreak = snap.streak.longestStreak,
+                themeMode = snap.themeMode.name
             )
         }
     }
@@ -367,35 +373,40 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
     private fun observeRoom() {
         viewModelScope.launch {
             storage.attemptsFlow.collect { list ->
-                val catalog = SessionPlanner.buildCatalog(_uiState.value.effectiveEpochDay)
-                    .associateBy { it.id }
-                val reviewMap = _uiState.value.reviewEntries.associateBy { it.variantGroup }
-                val mistakes = list
-                    .filter { !it.correct }
-                    .distinctBy { it.itemId }
-                    .mapNotNull { att ->
-                        val item = catalog[att.itemId]
-                            ?: Generators.generateVariantForGroup(
-                                "vg_${att.areaId}",
-                                CognitiveArea.entries.firstOrNull { a -> a.id == att.areaId } ?: CognitiveArea.FLUID,
-                                2,
-                                att.seed ?: 101L
-                            )
-                        if (item == null) null else {
-                            val rev = reviewMap[item.variantGroup]
-                            val history = list.filter { it.itemId == att.itemId }.take(5).map { it.correct }
-                            MistakeRecord(
-                                id = att.id,
-                                item = item,
-                                userAnswerText = att.userAnswer,
-                                correctAnswerText = item.openAnswer ?: item.options.getOrElse(item.correctIndex) { "" },
-                                attemptsCount = list.count { it.itemId == att.itemId },
-                                lastReviewedEpochDay = att.epochDay,
-                                nextReviewEpochDay = rev?.nextReviewEpochDay ?: (att.epochDay + 1L),
-                                retentionHistory = history
-                            )
+                val mistakes = withContext(Dispatchers.Default) {
+                    val snapshot = _uiState.value
+                    val catalog = SessionPlanner.buildCatalog(snapshot.effectiveEpochDay)
+                        .associateBy { it.id }
+                    val reviewMap = snapshot.reviewEntries.associateBy { it.variantGroup }
+                    val attemptsByItemId = list.groupBy { it.itemId }
+                    list
+                        .filter { !it.correct }
+                        .distinctBy { it.itemId }
+                        .mapNotNull { att ->
+                            val item = catalog[att.itemId]
+                                ?: Generators.generateVariantForGroup(
+                                    "vg_${att.areaId}",
+                                    CognitiveArea.entries.firstOrNull { a -> a.id == att.areaId } ?: CognitiveArea.FLUID,
+                                    2,
+                                    att.seed ?: 101L
+                                )
+                            if (item == null) null else {
+                                val rev = reviewMap[item.variantGroup]
+                                val itemAttempts = attemptsByItemId[att.itemId].orEmpty()
+                                val history = itemAttempts.take(5).map { it.correct }
+                                MistakeRecord(
+                                    id = att.id,
+                                    item = item,
+                                    userAnswerText = att.userAnswer,
+                                    correctAnswerText = item.openAnswer ?: item.options.getOrElse(item.correctIndex) { "" },
+                                    attemptsCount = itemAttempts.size,
+                                    lastReviewedEpochDay = att.epochDay,
+                                    nextReviewEpochDay = rev?.nextReviewEpochDay ?: (att.epochDay + 1L),
+                                    retentionHistory = history
+                                )
+                            }
                         }
-                    }
+                }
                 _uiState.update { it.copy(attempts = list, mistakes = mistakes) }
             }
         }
@@ -409,20 +420,22 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
     private fun persist() {
         val s = _uiState.value
         viewModelScope.launch(Dispatchers.IO) {
-            storage.saveSnapshot(
-                PersistedSnapshot(
-                    profile = s.profile,
-                    comfort = s.comfort,
-                    themeMode = s.themeMode,
-                    streak = s.streak,
-                    areaProgress = s.areaProgress,
-                    reviewEntries = s.reviewEntries,
-                    seenItemIds = s.seenItemIds,
-                    flags = s.flags,
-                    blockedFriendIds = s.blockedFriendIds,
-                    gameProgress = s.gameProgress
+            persistMutex.withLock {
+                storage.saveSnapshot(
+                    PersistedSnapshot(
+                        profile = s.profile,
+                        comfort = s.comfort,
+                        themeMode = s.themeMode,
+                        streak = s.streak,
+                        areaProgress = s.areaProgress,
+                        reviewEntries = s.reviewEntries,
+                        seenItemIds = s.seenItemIds,
+                        flags = s.flags,
+                        blockedFriendIds = s.blockedFriendIds,
+                        gameProgress = s.gameProgress
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -1476,6 +1489,7 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
                     val nextNick = if (cur.profile.nickname == "Explorer" && !user.displayName.isNullOrBlank()) {
                         user.displayName!!.take(28)
                     } else cur.profile.nickname
+                    val preserveUnder13 = cur.profile.onboardingComplete && cur.profile.ageMode.isUnder13
                     cur.copy(
                         isAuthBusy = false,
                         signedInUid = user.uid,
@@ -1485,8 +1499,8 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
                             nickname = nextNick,
                             accountEmail = email,
                             isGuest = false,
-                            ageMode = inferred.ageMode,
-                            inferredBirthYearHint = inferred.birthYearHint
+                            ageMode = if (preserveUnder13) cur.profile.ageMode else inferred.ageMode,
+                            inferredBirthYearHint = if (preserveUnder13) cur.profile.inferredBirthYearHint else inferred.birthYearHint
                         ),
                         toastMessage = "Signed in as ${email ?: nextNick}!"
                     )
@@ -1666,8 +1680,21 @@ class KnowIqViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun deleteAllUserData(onComplete: () -> Unit) {
+        challengesListJob?.cancel()
+        activeRoomJob?.cancel()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { storage.wipeAllData() }
+            val app = getApplication<Application>()
+            val repo = cloudRepoOrNull()
+            val auth = KnowIqCloudBridge.authOrNull(app)
+            withContext(Dispatchers.IO) {
+                repo?.deleteUserCloudData()
+                if (auth != null) {
+                    KnowIqGoogleAuthHelper.signOut(app, auth)
+                }
+                persistMutex.withLock {
+                    storage.wipeAllData()
+                }
+            }
             _uiState.value = KnowIqUiState(isLoading = false)
             onComplete()
         }

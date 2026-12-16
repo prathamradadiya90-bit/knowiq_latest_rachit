@@ -7,8 +7,9 @@
   - Neutral age selection with no default and no age-upsell nudging.
   - Under-13 / unknown age blocks Friends, sharing, leagues, photo upload (unless parent-approved), and rewarded ads.
   - Parent Gate (`Adult check`) protects Parent Area & child settings.
-- **In-App Account & Data Deletion**: Available in `Me -> Delete Account & All Local Data` (wipes Room + DataStore).
-- **Play Billing**: Replace mock toggles in `KnowIqPaywallDialog` with Google Play Billing Library (`BillingClient`) before production release.
+- **Release Hardening**: `isMinifyEnabled = true` and `isShrinkResources = true` enabled for `release` builds with R8/ProGuard rules in `app/proguard-rules.pro`.
+- **In-App Account & Data Deletion & Privacy Policy**: Available in `Me -> Delete Account & All Local Data` (wipes Room + DataStore) and `Me -> Privacy & Child Safety Policy` (plus hostable `public/privacy.html`).
+- **Play Billing & Ads**: Mock paywall toggles, mock rewarded ads, and Developer Lab are gated to `BuildConfig.DEBUG` so release builds ship cleanly as 100% free. Integrate Google Play Billing Library (`BillingClient`) before launching paid tiers.
 
 ## Apple App Store (Cross-Platform Handoff Notes)
 - **Shared Core**: Port pure Kotlin files under `com.example.engine` directly via Kotlin Multiplatform (KMP) or mirror into Swift (`SeededRng`, `EloEngine`, `Generators`, `RevisionScheduler`, `SessionPlanner`, `AuthorityService`).

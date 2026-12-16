@@ -315,26 +315,52 @@ class KnowIqCloudRepository(
     suspend fun syncUserProfile(
         profile: UserProfile,
         totalSparks: Int,
-        currentStreak: Int
+        currentStreak: Int,
+        xp: Int = 0,
+        longestStreak: Int = currentStreak,
+        themeMode: String = "LIGHT"
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val userPath = "users/$uid"
         val privatePath = "users/$uid/private/account"
 
-        val goalNormalized = listOf(5, 10, 15, 25).minBy { kotlin.math.abs(it - profile.dailyGoalMinutes) }
-        val customValue = profile.occupationCustom.trim().take(40).ifBlank { null }
+        val goalNormalized = listOf(2, 5, 10, 15, 25).minBy { kotlin.math.abs(it - profile.dailyGoalMinutes) }
+        val normalizedTheme = if (themeMode == "DARK") "DARK" else "LIGHT"
+        val cleanNick = profile.nickname.trim().ifBlank { "Explorer" }.take(32)
+        val cleanCountry = profile.country.trim().let { if (it.length < 2) "Global" else it }.take(48)
+        val cleanInvite = profile.inviteCode.trim().let { if (it.length < 4) "KQ-7294" else it }.take(24)
+        val safeLongest = maxOf(currentStreak, longestStreak).coerceIn(0, 50_000)
 
-        val publicBase = mutableMapOf<String, Any?>(
-            "nickname" to profile.nickname.trim().ifBlank { "Explorer" }.take(32),
-            "country" to profile.country.trim().ifBlank { "Global" }.take(48),
-            "occupationRole" to profile.occupationRole.id,
-            "occupationCustom" to customValue,
-            "languageCode" to profile.language.code,
+        val publicBase = mutableMapOf<String, Any>(
+            "nickname" to cleanNick,
+            "country" to cleanCountry,
+            "language" to profile.language.code,
+            "ageMode" to profile.ageMode.id,
+            "themeMode" to normalizedTheme,
             "dailyGoalMinutes" to goalNormalized,
-            "inferredAgeTrack" to profile.ageMode.id,
-            "totalSparks" to totalSparks.coerceIn(0, 1_000_000),
+            "xp" to xp.coerceIn(0, 10_000_000),
             "currentStreak" to currentStreak.coerceIn(0, 50_000),
+            "longestStreak" to safeLongest,
+            "sparks" to totalSparks.coerceIn(0, 1_000_000),
             "challengeWins" to profile.challengeWins.coerceIn(0, 100_000),
+            "challengePlayed" to profile.challengePlayed.coerceIn(0, 100_000),
+            "currentChapterId" to "C01",
+            "currentUnitIndex" to 0,
+            "inviteCode" to cleanInvite,
+            "schemaVersion" to 1,
+            "profileData" to mapOf(
+                "occupationRole" to profile.occupationRole.id,
+                "occupationCustom" to profile.occupationCustom.trim().take(40)
+            ),
+            "streakData" to mapOf(
+                "currentStreak" to currentStreak.coerceIn(0, 50_000),
+                "longestStreak" to safeLongest
+            ),
+            "gameProgressData" to mapOf(
+                "sparks" to totalSparks.coerceIn(0, 1_000_000)
+            ),
+            "areaProgressData" to emptyMap<String, Any>(),
+            "reviewEntriesData" to emptyMap<String, Any>(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
 
@@ -342,19 +368,17 @@ class KnowIqCloudRepository(
         return try {
             val snap = userRef.get().awaitTask()
             if (!snap.exists()) {
-                val createMap = publicBase.apply {
+                val createMap = publicBase.toMutableMap().apply {
                     put("userId", uid)
                     put("createdAt", FieldValue.serverTimestamp())
-                }.filterValues { it != null }
+                }
                 userRef.set(createMap).awaitTask()
             } else {
-                val updateMap = publicBase.filterValues { it != null }
-                if (updateMap.isNotEmpty()) {
-                    userRef.update(updateMap).awaitTask()
-                }
+                userRef.update(publicBase).awaitTask()
             }
 
             val emailValue = (auth.currentUser?.email ?: profile.accountEmail.orEmpty()).take(160)
+            val displayNameValue = (auth.currentUser?.displayName ?: cleanNick).take(80)
             val privateRef = userRef.collection("private").document("account")
             val privSnap = privateRef.get().awaitTask()
             if (!privSnap.exists()) {
@@ -362,7 +386,7 @@ class KnowIqCloudRepository(
                     mapOf(
                         "userId" to uid,
                         "email" to emailValue,
-                        "inferredBirthYearHint" to profile.inferredBirthYearHint.coerceIn(0, 2030),
+                        "displayName" to displayNameValue,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -371,7 +395,7 @@ class KnowIqCloudRepository(
                 privateRef.update(
                     mapOf(
                         "email" to emailValue,
-                        "inferredBirthYearHint" to profile.inferredBirthYearHint.coerceIn(0, 2030),
+                        "displayName" to displayNameValue,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).awaitTask()
@@ -381,6 +405,21 @@ class KnowIqCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, "$userPath | $privatePath", auth)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteUserCloudData(): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        return try {
+            val userRef = db.collection("users").document(uid)
+            runCatching { userRef.collection("private").document("account").delete().awaitTask() }
+            runCatching { userRef.delete().awaitTask() }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "users/$uid", auth)
             Result.failure(e)
         }
     }
@@ -395,8 +434,6 @@ class KnowIqCloudRepository(
         seed: Long
     ): Result<ChallengeRoomModel> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Sign in with Google to host live duels."))
-        val roomCode = generateShortShareCode()
-        val path = "challenges/$roomCode"
         val cleanHostName = hostName.trim().ifBlank { "Player 1" }.take(32)
         val cleanTitle = title.trim().ifBlank { "KnowIQ Speed Duel" }.take(60).let {
             if (it.length < 3) "KnowIQ Duel" else it
@@ -426,8 +463,13 @@ class KnowIqCloudRepository(
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-
+        var roomCode = generateShortShareCode()
         return try {
+            for (attempt in 1..3) {
+                val existing = db.collection("challenges").document(roomCode).get().awaitTask()
+                if (!existing.exists()) break
+                roomCode = generateShortShareCode()
+            }
             db.collection("challenges").document(roomCode).set(payload).awaitTask()
             Result.success(
                 ChallengeRoomModel(
@@ -447,7 +489,7 @@ class KnowIqCloudRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path, auth)
+            handleFirestoreError(e, OperationType.CREATE, "challenges/$roomCode", auth)
             Result.failure(e)
         }
     }
@@ -481,37 +523,39 @@ class KnowIqCloudRepository(
         val docRef = db.collection("challenges").document(code)
 
         return try {
-            val snap = docRef.get().awaitTask()
-            if (!snap.exists()) {
-                return Result.failure(NoSuchElementException("No challenge found for code $code."))
-            }
-            val existing = snap.toChallengeRoomModel()
-                ?: return Result.failure(IllegalStateException("Challenge data unreadable."))
+            val joined = db.runTransaction { tx ->
+                val snap = tx.get(docRef)
+                if (!snap.exists()) {
+                    throw NoSuchElementException("No challenge found for code $code.")
+                }
+                val existing = snap.toChallengeRoomModel()
+                    ?: throw IllegalStateException("Challenge data unreadable.")
 
-            if (existing.hostUid == uid || existing.guestUid == uid) {
-                return Result.success(existing)
-            }
-            if (existing.status != "WAITING" || !existing.guestUid.isNullOrBlank()) {
-                return Result.failure(IllegalStateException("This challenge room already has two players."))
-            }
+                if (existing.hostUid == uid || existing.guestUid == uid) {
+                    return@runTransaction existing
+                }
+                if (existing.status != "WAITING" || !existing.guestUid.isNullOrBlank()) {
+                    throw IllegalStateException("This challenge room already has two players.")
+                }
 
-            docRef.update(
-                mapOf(
-                    "guestUid" to uid,
-                    "guestName" to cleanGuest,
-                    "participantUids" to FieldValue.arrayUnion(uid),
-                    "status" to "ACTIVE",
-                    "updatedAt" to FieldValue.serverTimestamp()
+                tx.update(
+                    docRef,
+                    mapOf(
+                        "guestUid" to uid,
+                        "guestName" to cleanGuest,
+                        "participantUids" to FieldValue.arrayUnion(uid),
+                        "status" to "ACTIVE",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            ).awaitTask()
-
-            val refreshed = docRef.get().awaitTask().toChallengeRoomModel() ?: existing.copy(
-                guestUid = uid,
-                guestName = cleanGuest,
-                status = "ACTIVE",
-                participantUids = existing.participantUids + uid
-            )
-            Result.success(refreshed)
+                existing.copy(
+                    guestUid = uid,
+                    guestName = cleanGuest,
+                    status = "ACTIVE",
+                    participantUids = existing.participantUids + uid
+                )
+            }.awaitTask()
+            Result.success(joined)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -633,6 +677,7 @@ class KnowIqCloudRepository(
         val uid = auth.currentUser?.uid ?: return flowOf(emptyList())
         return db.collection("challenges")
             .whereArrayContains("participantUids", uid)
+            .limit(20)
             .snapshots(MetadataChanges.INCLUDE)
             .map { qs -> qs.documents.mapNotNull { it.toChallengeRoomModel() } }
             .catch { err ->
